@@ -1,56 +1,71 @@
-# Synaptics Tudor Driver Relinking Project
-This project attempts to dynamically relink the driver of the Synaptics Tudor
-family of fingerprint sensors at run time, allowing them to run and provide
-their functionality on Linux-based x86-64 systems. It split off from the reverse
-engineering branch after it hit multiple dead ends, and because it showed the
-potential of quickly allowing for the creation of *something* which can at least
-allow users to use the sensors installed in their hardware.
+# Synaptics Tudor Driver Relinking Project (06cb:00da fork)
 
-THIS PROJECT IS PROVIDED AS IS, WITHOUT WARRANTY OR LIABILITY OF ANY KIND, OR
-FOR ANY RISKS OR SIDE EFFECTS WHICH MIGHT OCCUR FROM USAGE OF ANYTHING PROVIDED
-AS PART OF THIS PROJECT, INCLUDING, BUT NOT LIMITED TO, BRICKED SENSORS,
-CORRUPTED FIRMWARE, BYPASSES OF HOST SECURITY, AND VULNERABILITIES IN THE CODE.
-USE AT YOUR OWN RISK.
+This is a fork of [synaTudor](https://github.com/Popax21/synaTudor) with
+support for the **06cb:00da** Synaptics VSI 55D fingerprint sensor
+(ThinkPad E15 Gen 2 and similar).
 
-**NOTE: The project should be fully functional right now, contrary to its earlier state. If there are any issues, please report them.**
+## Supported devices
 
-## Structure
-This project is split over multiple folders, all providing different parts of
-the functionality:
-- [libtudor](libtudor/README.md): Contains the common library code handling
-  relinking and interfacing with the driver.
-- [cli](cli/README.md): Contains a simple CLI wrapper for the relinked driver.
-- [tudor-host](tudor-host/README.md): Contains the host application for
-  libtudor, used by the libfprint module.
-- [tudor-host-launcher](tudor-host-launcher/README.md): Contains the systemd
-  service which launches the tudor host processes. This extra step is needed to
-  bypass the strict fprintd sandboxing, which messes with the host's even
-  stricter sandboxing.
-- [libfprint-tod](libfprint-tod/README.md): Contains the libfprint module, to be
-  loaded by the libfprint TOD fork.
+| USB ID | Family | Status |
+|--------|--------|--------|
+| `06cb:00be` | Tudor (FM3463) | Supported (upstream) |
+| `06cb:00da` | VSI 55D | Supported (this fork) |
+
+## What's changed
+
+- Added `06cb:00da` to the libfprint driver table and udev rules
+- Added `user32.c` — Win32 USER32 stubs (window/message API) required by the VSI 55D firmware
+- Added `RegQueryInfoKeyW` stub in `reg.c`
+- Added WDF device function stubs (`WdfDeviceSetCharacteristics`, etc.) in `wdf/device.c`
+- Fixed `GetModuleHandleA/W` NULL self-handle and `GetModuleHandleExW` FROM_ADDRESS lookup
+- Added `base_addr`/`image_size` fields to `winmodule` struct
+- Fixed `wdf_func_stub` calling convention (`__winfnc`)
+- Added WDF loader pad function stubs
+- Updated download script to work with the current Lenovo driver installer
+
+## Usage (CLI)
+
+```sh
+sudo tudor_cli /var/lib/tudor/data.db -P0x00da
+```
+
+Type `y` at the warning prompt, then use the interactive CLI to enroll
+and verify fingerprints.
 
 ## Building / Installation
-The same build system used by libfprint, meson, is used for this project.
-During the first build, the Windows driver is automatically downloaded and
-extracted. `innoextract` has to be installed for this.
-To build and install all contained parts, execute:
+
+Depends on: `meson`, `ninja`, `pkg-config`, `innoextract`, `wget`,
+`libusb-1.0`, `libssl-dev`, `libcap-dev`, `libseccomp-dev`, `libglib2.0-dev`,
+`libdbus-1-dev`, `libudev-dev`, `libgusb-dev`, `libjson-glib-dev`,
+`libfprint-2-tod-dev`.
+
 ```sh
-meson build
+sudo apt install meson ninja-build innoextract wget libusb-1.0-0-dev \
+  libssl-dev libcap-dev libseccomp-dev libglib2.0-dev libdbus-1-dev \
+  libudev-dev libgusb-dev libjson-glib-dev libfprint-2-tod-dev
+
+meson setup build
 cd build
 ninja
 sudo ninja install
+sudo udevadm control --reload-rules && sudo udevadm trigger
+sudo systemctl daemon-reload
+sudo systemctl enable --now tudor-host-launcher
 ```
-(for Arch Linux specifically, you might want to use `arch-meson` instead of `meson`)
 
-For documentation about build options etc., see the individual parts.
+### Enroll
 
-For the libfprint module to be picked up and work, you'll need to have a
-`libfprint-tod` fork of libfprint installed. Most Linux distributions have a
-seperate package which you can install instead of the regular libfprint one
-(e.g. Arch Linux: AUR `libfprint-tod-git`).
+```sh
+sudo tudor_cli /var/lib/tudor/data.db -P0x00da
+```
 
-~~**NOTE:** Currently libfprint-tod has a bug which can cause fprintd to lock up.
-It's recommended to use [this
-fork](https://gitlab.freedesktop.org/Popax21/libfprint/-/tree/tod) for now, at least
-until it's merged into the base repository.~~
-The regular upstream libfprint-tod repository should work now
+### PAM (sudo)
+
+```sh
+sudo cp pam/sudo /etc/pam.d/sudo
+```
+
+## Credits
+
+- [Popax21/synaTudor](https://github.com/Popax21/synaTudor) — original reverse-engineered driver
+- [francescomcrtl/synaptics-00da-linux](https://github.com/francescomcrtl/synaptics-00da-linux) — 06cb:00da patches and user32 stubs
