@@ -6,7 +6,7 @@ void *wdf_functions[NUM_WDF_FUNCS];
 WDF_DRIVER_GLOBALS wdf_globals;
 
 #ifndef DBGWDF
-static void wdf_func_stub() {
+static __winfnc void wdf_func_stub() {
     log_error("Unresolved WDF function called!");
     abort();
 }
@@ -35,10 +35,19 @@ __winfnc static NTSTATUS wdf_bind_version(void *ctx, WDF_BIND_INFO *bind_info, v
     return 0;
 }
 
+__winfnc static NTSTATUS wdf_loader_stub(void *a, void *b, void *c, void *d) {
+    (void)a; (void)b; (void)c; (void)d;
+    return 0;
+}
+
 void init_winwdf() {
     //Initialize WDF loader
     wdf_loader.Size = sizeof(wdf_loader);
     wdf_loader.VersionBind = wdf_bind_version;
+    wdf_loader.Pad1 = wdf_loader_stub;
+    wdf_loader.Pad2 = wdf_loader_stub;
+    wdf_loader.Pad3 = wdf_loader_stub;
+    wdf_loader.Pad4 = wdf_loader_stub;
 
     //Initialize globals
     wdf_globals.Driver = NULL;

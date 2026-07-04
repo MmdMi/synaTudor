@@ -75,6 +75,8 @@ bool tudor_init() {
             log_error("Error loading driver DLL!");
             return false;
         }
+        dll->module.base_addr = dll->image.base_addr;
+        dll->module.image_size = dll->image.image_size;
         winmodule_register(&dll->module);
         log_info("Loaded driver DLL '%s' [%ld bytes]", dll->module.name, dll->pe_image_end - dll->pe_image);
 
@@ -144,7 +146,7 @@ bool tudor_shutdown() {
 
     log_debug("Unloading WDF driver...");
     winwdf_unload_driver(tudor_wdf_driver);
-    
+
     if(umdf_driver.DriverUnload) {
         log_debug("Unloading UMDF driver...");
         umdf_driver.DriverUnload(&umdf_driver);

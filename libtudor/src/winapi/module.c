@@ -86,13 +86,27 @@ __winfnc BOOL FreeLibrary(HANDLE handle) {
 }
 WINAPI(FreeLibrary)
 
+__winfnc void FreeLibraryAndExitThread(HANDLE handle, DWORD exit_code) {
+    winhandle_destroy(handle);
+    pthread_exit((void*) (uintptr_t) exit_code);
+}
+WINAPI(FreeLibraryAndExitThread)
+
 __winfnc HANDLE GetModuleHandleA(const char *name) {
+    if(!name) {
+        struct winmodule *module = winmodule_get_cur();
+        return module ? module->handle : NULL;
+    }
     struct winmodule *module = (struct winmodule*) winmodule_find(name);
     return module ? module->handle : NULL;
 }
 WINAPI(GetModuleHandleA)
 
 __winfnc HANDLE GetModuleHandleW(const char16_t *name) {
+    if(!name) {
+        struct winmodule *module = winmodule_get_cur();
+        return module ? module->handle : NULL;
+    }
     char *cname = winstr_to_str(name);
     struct winmodule *module = (struct winmodule*) winmodule_find(cname);
     free(cname);
@@ -103,7 +117,18 @@ WINAPI(GetModuleHandleW)
 #define GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS 0x00000004
 __winfnc BOOL GetModuleHandleExW(DWORD flags, const char16_t *name, HANDLE *out) {
     if(flags & GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS) {
-        log_warn("GetModuleHandleExW called with unsupported flag GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS! [addr=%p]", name);
+        uintptr_t addr = (uintptr_t) name;
+        pthread_rwlock_rdlock(&modules_lock);
+        struct winmodule *found = NULL;
+        for(struct winmodule *m = modules_head; m != NULL; m = m->next) {
+            if(m->base_addr && addr >= (uintptr_t)m->base_addr && addr < (uintptr_t)m->base_addr + m->image_size) {
+                found = m;
+                break;
+            }
+        }
+        pthread_rwlock_unlock(&modules_lock);
+        if(found) { *out = found->handle; return TRUE; }
+        log_warn("GetModuleHandleExW FROM_ADDRESS: addr=%p not in any known module", name);
         return FALSE;
     }
 

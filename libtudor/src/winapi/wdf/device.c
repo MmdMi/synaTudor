@@ -344,6 +344,27 @@ WDFFUNC(WdfDeviceStopIdleNoTrack, 88)
 __winfnc void WdfDeviceResumeIdleNoTrack(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj) {}
 WDFFUNC(WdfDeviceResumeIdleNoTrack, 89)
 
+__winfnc void WdfDeviceSetCharacteristics(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj, ULONG characteristics) {}
+WDFFUNC(WdfDeviceSetCharacteristics, 50)
+
+__winfnc ULONG WdfDeviceGetCharacteristics(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj) { return 0; }
+WDFFUNC(WdfDeviceGetCharacteristics, 51)
+
+__winfnc ULONG WdfDeviceGetAlignmentRequirement(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj) { return 0; }
+WDFFUNC(WdfDeviceGetAlignmentRequirement, 52)
+
+__winfnc void WdfDeviceSetAlignmentRequirement(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj, ULONG alignment) {}
+WDFFUNC(WdfDeviceSetAlignmentRequirement, 53)
+
+__winfnc WDFOBJECT WdfDeviceGetDriver(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj) { return NULL; }
+WDFFUNC(WdfDeviceGetDriver, 54)
+
+__winfnc WDFOBJECT WdfDeviceGetIoTarget(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj) { return NULL; }
+WDFFUNC(WdfDeviceGetIoTarget, 55)
+
+__winfnc NTSTATUS WdfDeviceEnqueueRequest(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj, WDFOBJECT request) { return STATUS_SUCCESS; }
+WDFFUNC(WdfDeviceEnqueueRequest, 56)
+
 __winfnc NTSTATUS WdfDeviceStopIdleActual(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj, BOOLEAN wait_d0) { return STATUS_SUCCESS; }
 WDFFUNC(WdfDeviceStopIdleActual, 248)
 
