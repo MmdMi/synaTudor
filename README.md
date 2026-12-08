@@ -14,10 +14,11 @@ support for the **06cb:00da** Synaptics VSI 55D fingerprint sensor
 ## What's changed
 
 - Added `06cb:00da` to the libfprint driver table and udev rules
-- Added `user32.c` — Win32 USER32 stubs (window/message API) required by the VSI 55D firmware
-- Added `RegQueryInfoKeyW` stub in `reg.c`
-- Added WDF device function stubs (`WdfDeviceSetCharacteristics`, etc.) in `wdf/device.c`
+- Implemented the UMDF 2.15 device property functions at WDF table slots 50–56 in `wdf/device.c`
 - Fixed `GetModuleHandleA/W` NULL self-handle and `GetModuleHandleExW` FROM_ADDRESS lookup
+- `FreeLibrary`/`FreeLibraryAndExitThread` no longer destroy the driver DLLs' own module handles
+- A failed identify/verify capture is retried instead of crashing the host process
+- Fixed timed waits on threads (`pthread_timedjoin_np` deadline)
 - Added `base_addr`/`image_size` fields to `winmodule` struct
 - Fixed `wdf_func_stub` calling convention (`__winfnc`)
 - Added WDF loader pad function stubs
@@ -68,4 +69,4 @@ sudo cp pam/sudo /etc/pam.d/sudo
 ## Credits
 
 - [Popax21/synaTudor](https://github.com/Popax21/synaTudor) — original reverse-engineered driver
-- [francescomcrtl/synaptics-00da-linux](https://github.com/francescomcrtl/synaptics-00da-linux) — 06cb:00da patches and user32 stubs
+- [francescomcrtl/synaptics-00da-linux](https://github.com/francescomcrtl/synaptics-00da-linux) — 06cb:00da patches
