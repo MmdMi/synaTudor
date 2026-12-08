@@ -1,6 +1,4 @@
 #!/bin/bash -e
-# Patched for 06cb:00da: skip hash check (Lenovo updated the installer),
-# and map v108 DLL filenames to the v104 names expected by the build system.
 
 HASH_FILE="$1"
 TMP_DIR="$2"
@@ -11,6 +9,14 @@ mkdir -p "$TMP_DIR"
 
 INSTALLER="$TMP_DIR/installer.exe"
 wget -q --show-progress https://download.lenovo.com/pccbbs/mobiles/r19fp02w.exe -O "$INSTALLER"
+
+#The DLLs from this installer run inside the host process, so refuse anything unexpected
+EXPECTED=$(tr -d '[:space:]' < "$HASH_FILE")
+ACTUAL=$(sha1sum "$INSTALLER" | cut -d" " -f1)
+if [ "$ACTUAL" != "$EXPECTED" ]; then
+    echo "ERROR: driver installer hash mismatch (expected $EXPECTED, got $ACTUAL)" >&2
+    exit 1
+fi
 
 WINDRV="$TMP_DIR/windrv"
 mkdir -p "$WINDRV"
