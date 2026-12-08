@@ -10,6 +10,7 @@ struct handler_state {
 
     tudor_async_res_t async_res;
     bool async_cancelled;
+    int hard_failures; //Consecutive non-retryable failures of the current verify/identify action
 
     union {
         struct {
@@ -49,6 +50,19 @@ static inline void check_in_action(struct handler_state *state, enum ipc_msg_typ
 static void init_action(struct handler_state *state) {
     state->async_res = NULL;
     state->async_cancelled = false;
+}
+
+//Non-retryable capture errors (e.g. a transient USB failure) are retried this many times
+//before giving up and aborting, which makes fprintd restart the host and re-pair the sensor.
+#define MAX_HARD_FAILURES 2
+
+static bool should_give_up(struct handler_state *state, bool success, bool retry) {
+    if(success) {
+        state->hard_failures = 0;
+        return false;
+    }
+    if(retry) return false;
+    return ++state->hard_failures > MAX_HARD_FAILURES;
 }
 
 static bool cleanup_action(struct handler_state *state) {
@@ -174,8 +188,8 @@ static void verify_cb(tudor_async_res_t *res, bool success, struct handler_state
     }
 
     //Check success
-    if(!success && !state->action.verify.retry) {
-        log_error("Verify action failed!");
+    if(should_give_up(state, success, state->action.verify.retry)) {
+        log_error("Verify action failed %d times in a row, giving up!", state->hard_failures);
         abort();
     }
 
@@ -217,13 +231,13 @@ static void identify_cb(tudor_async_res_t *res, bool success, struct handler_sta
     }
 
     //Check success
-    if(!success) {
-        log_error("Identify action failed!");
+    if(should_give_up(state, success, state->action.identify.retry)) {
+        log_error("Identify action failed %d times in a row, giving up!", state->hard_failures);
         abort();
     }
 
     //If we're retrying, start again
-    if(!success && !state->action.verify.retry) {
+    if(!success) {
         init_action(state);
         if(!tudor_identify(state->dev, &state->action.identify.retry, &state->action.identify.has_match, &state->action.identify.guid, &state->action.identify.finger, &state->async_res)) {
             log_error("Couldn't start identify action retry!");
@@ -378,6 +392,7 @@ static inline bool handle_msg(struct handler_state *state, enum ipc_msg_type typ
 
             //Initialize state
             init_action(state);
+            state->hard_failures = 0;
             state->action.verify.guid = msg.guid;
             state->action.verify.finger = msg.finger;
 
@@ -399,6 +414,7 @@ static inline bool handle_msg(struct handler_state *state, enum ipc_msg_type typ
 
             //Initialize state
             init_action(state);
+            state->hard_failures = 0;
 
             //Start identify action
             if(!tudor_identify(state->dev, &state->action.identify.retry, &state->action.identify.has_match, &state->action.identify.guid, &state->action.identify.finger, &state->async_res)) {

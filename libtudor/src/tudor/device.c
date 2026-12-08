@@ -212,13 +212,24 @@ bool tudor_enroll_start(struct tudor_device *device, RECGUID guid, enum tudor_fi
     return true;
 }
 
+//HRESULT_FROM_WIN32(ERROR_OPERATION_ABORTED): the capture was cancelled (e.g. fprintd stopped the action)
+#define CAPTURE_STATUS_CANCELLED 0x800703e3u
+
+static void log_capture_start_error(NTSTATUS status) {
+    if((uint32_t) status == CAPTURE_STATUS_CANCELLED) {
+        log_info("Capture cancelled");
+    } else {
+        log_error("Error starting capture: 0x%x!", status);
+    }
+}
+
 static void enroll_cb(OVERLAPPED *ovlp, NTSTATUS status, tudor_async_res_t res) {
     winmodule_set_cur(&tudor_adapter_dll->module);
     HRESULT hres;
     bool success = false, done = true;
 
     if(status != STATUS_SUCCESS) {
-        log_error("Error starting capture: 0x%x!", status);
+        log_capture_start_error(status);
         goto exit;
     }
 
@@ -334,7 +345,7 @@ static void verify_cb(OVERLAPPED *ovlp, NTSTATUS status, tudor_async_res_t res) 
     bool success = false, retry = false, matches = false;
 
     if(status != STATUS_SUCCESS) {
-        log_error("Error starting capture: 0x%x!", status);
+        log_capture_start_error(status);
         goto exit;
     }
 
@@ -406,7 +417,7 @@ static void identify_cb(OVERLAPPED *ovlp, NTSTATUS status, tudor_async_res_t res
     bool success = false, retry = false, found_match = false;
 
     if(status != STATUS_SUCCESS) {
-        log_error("Error starting capture: 0x%x!", status);
+        log_capture_start_error(status);
         goto exit;
     }
 
