@@ -40,12 +40,18 @@ static DWORD thread_wait(struct win_thread *thread, DWORD timeout) {
     if(timeout == INFINITE) {
         cant_fail_ret(pthread_join(thread->thread, NULL));
     } else {
-        struct timespec time;
-        time.tv_nsec = timeout * 10000000L;
-        time.tv_sec = timeout / 1000L;
-        int err = pthread_timedjoin_np(thread->thread, NULL, &time);
+        //pthread_timedjoin_np takes an absolute CLOCK_REALTIME deadline
+        struct timespec deadline;
+        cant_fail(clock_gettime(CLOCK_REALTIME, &deadline));
+        deadline.tv_sec += timeout / 1000L;
+        deadline.tv_nsec += (timeout % 1000L) * 1000000L;
+        if(deadline.tv_nsec >= 1000000000L) {
+            deadline.tv_sec++;
+            deadline.tv_nsec -= 1000000000L;
+        }
+        int err = pthread_timedjoin_np(thread->thread, NULL, &deadline);
         if(err == ETIMEDOUT) return WAIT_TIMEOUT;
-        cant_fail(err);
+        cant_fail_ret(err);
     }
 
     thread->has_detached = TRUE;
