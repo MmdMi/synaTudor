@@ -344,26 +344,58 @@ WDFFUNC(WdfDeviceStopIdleNoTrack, 88)
 __winfnc void WdfDeviceResumeIdleNoTrack(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj) {}
 WDFFUNC(WdfDeviceResumeIdleNoTrack, 89)
 
-__winfnc void WdfDeviceSetCharacteristics(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj, ULONG characteristics) {}
-WDFFUNC(WdfDeviceSetCharacteristics, 50)
+//Device / device-interface property functions (UMDF 2.15 table indices 50-56).
+//We have no PnP property store: queries report "not found" with their out-params filled in,
+//so the driver takes its defaults, and assignments are accepted and dropped.
+#define DEVPROP_TYPE_EMPTY 0x00000000
+#define WdfDeviceIoBuffered 2
 
-__winfnc ULONG WdfDeviceGetCharacteristics(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj) { return 0; }
-WDFFUNC(WdfDeviceGetCharacteristics, 51)
+static NTSTATUS property_not_found(const char *fnc, ULONG *size_out, ULONG *type_out) {
+    log_debug("%s: property store not emulated -> not found", fnc);
+    if(size_out) *size_out = 0;
+    if(type_out) *type_out = DEVPROP_TYPE_EMPTY;
+    return STATUS_OBJECT_NAME_NOT_FOUND;
+}
 
-__winfnc ULONG WdfDeviceGetAlignmentRequirement(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj) { return 0; }
-WDFFUNC(WdfDeviceGetAlignmentRequirement, 52)
+__winfnc NTSTATUS WdfDeviceAssignInterfaceProperty(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj, void *prop_data, ULONG type, ULONG size, void *data) {
+    log_debug("WdfDeviceAssignInterfaceProperty: ignored [type 0x%x size %u]", type, size);
+    return STATUS_SUCCESS;
+}
+WDFFUNC(WdfDeviceAssignInterfaceProperty, 50)
 
-__winfnc void WdfDeviceSetAlignmentRequirement(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj, ULONG alignment) {}
-WDFFUNC(WdfDeviceSetAlignmentRequirement, 53)
+__winfnc NTSTATUS WdfDeviceAllocAndQueryInterfaceProperty(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj, void *prop_data, int pool_type, void *attrs, WDFOBJECT *mem_out, ULONG *type_out) {
+    if(mem_out) *mem_out = NULL;
+    return property_not_found("WdfDeviceAllocAndQueryInterfaceProperty", NULL, type_out);
+}
+WDFFUNC(WdfDeviceAllocAndQueryInterfaceProperty, 51)
 
-__winfnc WDFOBJECT WdfDeviceGetDriver(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj) { return NULL; }
-WDFFUNC(WdfDeviceGetDriver, 54)
+__winfnc NTSTATUS WdfDeviceQueryInterfaceProperty(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj, void *prop_data, ULONG buf_len, void *buf, ULONG *size_out, ULONG *type_out) {
+    return property_not_found("WdfDeviceQueryInterfaceProperty", size_out, type_out);
+}
+WDFFUNC(WdfDeviceQueryInterfaceProperty, 52)
 
-__winfnc WDFOBJECT WdfDeviceGetIoTarget(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj) { return NULL; }
-WDFFUNC(WdfDeviceGetIoTarget, 55)
+__winfnc void WdfDeviceGetDeviceStackIoType(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj, int *read_write_type, int *ioctl_type) {
+    if(read_write_type) *read_write_type = WdfDeviceIoBuffered;
+    if(ioctl_type) *ioctl_type = WdfDeviceIoBuffered;
+}
+WDFFUNC(WdfDeviceGetDeviceStackIoType, 53)
 
-__winfnc NTSTATUS WdfDeviceEnqueueRequest(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj, WDFOBJECT request) { return STATUS_SUCCESS; }
-WDFFUNC(WdfDeviceEnqueueRequest, 56)
+__winfnc NTSTATUS WdfDeviceQueryPropertyEx(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj, void *prop_data, ULONG buf_len, void *buf, ULONG *size_out, ULONG *type_out) {
+    return property_not_found("WdfDeviceQueryPropertyEx", size_out, type_out);
+}
+WDFFUNC(WdfDeviceQueryPropertyEx, 54)
+
+__winfnc NTSTATUS WdfDeviceAllocAndQueryPropertyEx(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj, void *prop_data, int pool_type, void *attrs, WDFOBJECT *mem_out, ULONG *type_out) {
+    if(mem_out) *mem_out = NULL;
+    return property_not_found("WdfDeviceAllocAndQueryPropertyEx", NULL, type_out);
+}
+WDFFUNC(WdfDeviceAllocAndQueryPropertyEx, 55)
+
+__winfnc NTSTATUS WdfDeviceAssignProperty(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj, void *prop_data, ULONG type, ULONG size, void *data) {
+    log_debug("WdfDeviceAssignProperty: ignored [type 0x%x size %u]", type, size);
+    return STATUS_SUCCESS;
+}
+WDFFUNC(WdfDeviceAssignProperty, 56)
 
 __winfnc NTSTATUS WdfDeviceStopIdleActual(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj, BOOLEAN wait_d0) { return STATUS_SUCCESS; }
 WDFFUNC(WdfDeviceStopIdleActual, 248)
