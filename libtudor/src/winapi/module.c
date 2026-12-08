@@ -80,63 +80,73 @@ __winfnc HANDLE LoadLibraryExW(const char16_t *name, HANDLE file, DWORD flags) {
 }
 WINAPI(LoadLibraryExW)
 
-__winfnc BOOL FreeLibrary(HANDLE handle) {
+//Static modules (the driver DLLs and ntdll, which have a cmdline) live for the whole process and
+//are only released by winmodule_unregister(). Handles to them come from GetModuleHandle*, so a
+//FreeLibrary on one must not destroy it: that would leave module->handle dangling and make
+//winmodule_unregister() free it a second time.
+static void module_release(HANDLE handle) {
+    if(!handle || handle == INVALID_HANDLE_VALUE) return;
+    if(handle->destr == (winhandle_destr_fnc*) module_destr && ((struct winmodule*) handle->data)->cmdline) return;
     winhandle_destroy(handle);
+}
+
+__winfnc BOOL FreeLibrary(HANDLE handle) {
+    module_release(handle);
     return TRUE;
 }
 WINAPI(FreeLibrary)
 
 __winfnc void FreeLibraryAndExitThread(HANDLE handle, DWORD exit_code) {
-    winhandle_destroy(handle);
+    module_release(handle);
     pthread_exit((void*) (uintptr_t) exit_code);
 }
 WINAPI(FreeLibraryAndExitThread)
 
-__winfnc HANDLE GetModuleHandleA(const char *name) {
-    if(!name) {
-        struct winmodule *module = winmodule_get_cur();
-        return module ? module->handle : NULL;
+static struct winmodule *winmodule_find_by_addr(uintptr_t addr) {
+    cant_fail_ret(pthread_rwlock_rdlock(&modules_lock));
+
+    struct winmodule *module = NULL;
+    for(struct winmodule *m = modules_head; m != NULL; m = m->next) {
+        if(m->base_addr && addr >= (uintptr_t) m->base_addr && addr < (uintptr_t) m->base_addr + m->image_size) {
+            module = m;
+            break;
+        }
     }
-    struct winmodule *module = (struct winmodule*) winmodule_find(name);
+
+    cant_fail_ret(pthread_rwlock_unlock(&modules_lock));
+    return module;
+}
+
+__winfnc HANDLE GetModuleHandleA(const char *name) {
+    struct winmodule *module = name ? winmodule_find(name) : winmodule_get_cur();
     return module ? module->handle : NULL;
 }
 WINAPI(GetModuleHandleA)
 
 __winfnc HANDLE GetModuleHandleW(const char16_t *name) {
-    if(!name) {
-        struct winmodule *module = winmodule_get_cur();
-        return module ? module->handle : NULL;
-    }
-    char *cname = winstr_to_str(name);
-    struct winmodule *module = (struct winmodule*) winmodule_find(cname);
-    free(cname);
+    struct winmodule *module;
+    if(name) {
+        char *cname = winstr_to_str(name);
+        module = winmodule_find(cname);
+        free(cname);
+    } else module = winmodule_get_cur();
     return module ? module->handle : NULL;
 }
 WINAPI(GetModuleHandleW)
 
 #define GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS 0x00000004
 __winfnc BOOL GetModuleHandleExW(DWORD flags, const char16_t *name, HANDLE *out) {
+    struct winmodule *module;
     if(flags & GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS) {
-        uintptr_t addr = (uintptr_t) name;
-        pthread_rwlock_rdlock(&modules_lock);
-        struct winmodule *found = NULL;
-        for(struct winmodule *m = modules_head; m != NULL; m = m->next) {
-            if(m->base_addr && addr >= (uintptr_t)m->base_addr && addr < (uintptr_t)m->base_addr + m->image_size) {
-                found = m;
-                break;
-            }
-        }
-        pthread_rwlock_unlock(&modules_lock);
-        if(found) { *out = found->handle; return TRUE; }
-        log_warn("GetModuleHandleExW FROM_ADDRESS: addr=%p not in any known module", name);
-        return FALSE;
-    }
+        module = winmodule_find_by_addr((uintptr_t) name);
+        if(!module) log_warn("GetModuleHandleExW FROM_ADDRESS: addr=%p not in any known module", name);
+    } else if(name) {
+        char *cname = winstr_to_str(name);
+        module = winmodule_find(cname);
+        free(cname);
+    } else module = winmodule_get_cur();
 
-    char *cname = winstr_to_str(name);
-    struct winmodule *module = (struct winmodule*) winmodule_find(cname);
-    free(cname);
-
-    if(module) *out = module->handle;
+    *out = module ? module->handle : NULL;
     return module != NULL;
 }
 WINAPI(GetModuleHandleExW)
