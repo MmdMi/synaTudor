@@ -191,19 +191,3 @@ __winfnc LONG RegSetValueExW(HANDLE hkey, const char16_t *val_name, DWORD resv, 
     return suc ? ERROR_SUCCESS : WINERR_SET_CODE;
 }
 WINAPI(RegSetValueExW)
-
-__winfnc LONG RegQueryInfoKeyW(HANDLE hkey, char16_t *cls, DWORD *cls_len, DWORD *resv,
-        DWORD *num_subkeys, DWORD *max_subkey_len, DWORD *max_cls_len,
-        DWORD *num_values, DWORD *max_val_name_len, DWORD *max_val_len,
-        DWORD *sec_desc_size, void *last_write_time) {
-    (void)hkey; (void)cls; (void)cls_len; (void)resv; (void)last_write_time;
-    if(num_subkeys) *num_subkeys = 0;
-    if(max_subkey_len) *max_subkey_len = 0;
-    if(max_cls_len) *max_cls_len = 0;
-    if(num_values) *num_values = 0;
-    if(max_val_name_len) *max_val_name_len = 0;
-    if(max_val_len) *max_val_len = 0;
-    if(sec_desc_size) *sec_desc_size = 0;
-    return ERROR_SUCCESS;
-}
-WINAPI(RegQueryInfoKeyW)
