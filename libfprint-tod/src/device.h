@@ -30,6 +30,9 @@ struct _FpiDeviceTudor {
     guint cancel_handler_id;
     bool has_canceled;
 
+    guint led_blink_src;
+    bool led_lit;
+
     GPtrArray *db_records;
 };
 

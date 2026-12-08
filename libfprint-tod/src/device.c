@@ -1,6 +1,7 @@
 #include "device.h"
 #include "data.h"
 #include "ipc.h"
+#include "led.h"
 #include "open.h"
 #include "enroll.h"
 #include "verify.h"
@@ -74,6 +75,7 @@ static void fpi_device_tudor_dispose(GObject *obj) {
     dev_list = g_list_delete_link(dev_list, tdev->dev_list_link);
 
     //Ensure the device's closed
+    tudor_led_blink_stop(tdev);
     ensure_closed(tdev);
 
     //Chain to parent

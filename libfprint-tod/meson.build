@@ -6,7 +6,8 @@ tudor_tod_src = [
     'src/suspend.c',
     'src/enroll.c',
     'src/verify.c',
-    'src/identify.c'
+    'src/identify.c',
+    'src/led.c'
 ]
 
 libfprint_tod_dep = dependency('libfprint-2-tod-1')

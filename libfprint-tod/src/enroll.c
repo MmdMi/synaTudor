@@ -1,5 +1,6 @@
 #include "data.h"
 #include "ipc.h"
+#include "led.h"
 #include "enroll.h"
 
 struct enroll_params {
@@ -13,6 +14,7 @@ struct enroll_params {
 
 static void free_enroll_params(struct enroll_params *params) {
     unregister_cancel_handler(params->tdev);
+    tudor_led_blink_stop(params->tdev);
     g_slice_free(struct enroll_params, params);
 }
 
@@ -123,6 +125,7 @@ static void enroll_start_acked_cb(GObject *src_obj, GAsyncResult *res, gpointer 
 
     //Set ready flag
     fpi_device_report_finger_status_changes(FP_DEVICE(tdev), FP_FINGER_STATUS_NEEDED, FP_FINGER_STATUS_NONE);
+    tudor_led_blink_start(tdev);
 
     //Register cancellation handler
     register_cancel_handler(tdev);

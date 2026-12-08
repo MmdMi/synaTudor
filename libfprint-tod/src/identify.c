@@ -1,5 +1,6 @@
 #include "data.h"
 #include "ipc.h"
+#include "led.h"
 #include "identify.h"
 
 struct identify_params {
@@ -11,6 +12,7 @@ struct identify_params {
 
 static void free_identify_params(struct identify_params *params) {
     unregister_cancel_handler(params->tdev);
+    tudor_led_blink_stop(params->tdev);
     g_array_unref(params->prints);
     g_slice_free(struct identify_params, params);
 }
@@ -129,6 +131,7 @@ static void identify_acked_cb(GObject *src_obj, GAsyncResult *res, gpointer user
 
     //Set ready flag
     fpi_device_report_finger_status_changes(FP_DEVICE(tdev), FP_FINGER_STATUS_NEEDED, FP_FINGER_STATUS_NONE);
+    tudor_led_blink_start(tdev);
 
     //Register cancellation handler
     register_cancel_handler(tdev);
